@@ -255,11 +255,20 @@ it("keeps a work conversation editable with a maximized full-session panel and r
   await expectRole("Second Mate");
   const editor = screen.getByTestId("composer-editor");
   await expect.element(editor).toBeVisible();
-  await editor.fill("Unsent shaping direction");
+  function paste(text: string) {
+    const clipboardData = new DataTransfer();
+    clipboardData.setData("text/plain", text);
+    const event = new ClipboardEvent("paste", { clipboardData, bubbles: true, cancelable: true });
+    document.activeElement?.dispatchEvent(event);
+    return event.defaultPrevented;
+  }
+  expect(paste("Unsent shaping direction")).toBe(true);
+  await expect.element(editor).toHaveFocus();
   await screen
     .getByRole("complementary", { name: "Work panel" })
     .getByRole("button", { name: "Shape checkout" })
     .dblClick();
+  expect(paste("Leave the draft alone")).toBe(false);
   await userEvent.keyboard("Rename only");
   await expect
     .element(screen.getByRole("textbox", { name: "Task title" }))
@@ -325,6 +334,9 @@ it("keeps a work conversation editable with a maximized full-session panel and r
     );
   }
   await expect.element(editor).toHaveTextContent("Unsent shaping direction! A");
+  await screen.getByRole("tab", { name: first.title }).click();
+  expect(paste(" pasted note")).toBe(true);
+  await expect.element(editor).toHaveTextContent("Unsent shaping direction! A pasted note");
   await screen.getByRole("tab", { name: second.title }).click();
   await expect.element(editor).toHaveTextContent("Unsent implementation direction");
   await screen.getByLabelText("Session project: render").click();
@@ -375,6 +387,7 @@ it("keeps a work conversation editable with a maximized full-session panel and r
   await screen.getByRole("button", { name: "Close First Mate panel" }).click();
   await expectRole("Second Mate");
   await screen.getByRole("button", { name: "Close work panel" }).click();
+  expect(paste("x")).toBe(false);
   await userEvent.keyboard("x");
   await board.getByRole("region", { name: "Building" }).getByRole("button").click();
   await expect.element(editor).toHaveTextContent("Unsent implementation direction");

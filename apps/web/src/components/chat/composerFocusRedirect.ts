@@ -65,7 +65,7 @@ export function shouldRedirectInputToComposer(event: Event): boolean {
   if (eventPathContainsSelector(event, SECRET_REQUEST_SELECTOR)) return false;
   if (eventPathContainsSelector(event, TYPE_TO_FOCUS_EDITABLE_SELECTOR)) return false;
   if (eventPathContainsSelector(event, TYPE_TO_FOCUS_INTERACTIVE_SELECTOR)) {
-    if (!(event instanceof KeyboardEvent) || event.key === " ") return false;
+    if (event instanceof KeyboardEvent && event.key === " ") return false;
     if (!eventPathContainsSelector(event, "button[data-type-to-composer]")) return false;
   }
   if (document.querySelector(TYPE_TO_FOCUS_FLOATING_LAYER_SELECTOR)) return false;
@@ -80,11 +80,4 @@ export function shouldTypeToFocusComposer(event: KeyboardEvent): boolean {
   if (isSurfaceLauncherKey(event)) return false;
 
   return true;
-}
-
-export function pasteTextToFocusComposer(event: ClipboardEvent): string | null {
-  if (!event.clipboardData || event.clipboardData.files.length > 0) return null;
-  if (!shouldRedirectInputToComposer(event)) return null;
-  const text = event.clipboardData.getData("text/plain");
-  return text.length > 0 ? text : null;
 }

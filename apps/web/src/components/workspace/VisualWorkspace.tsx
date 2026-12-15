@@ -8,6 +8,7 @@ import { ComposerHandleContext } from "../../composerHandleContext";
 import { useStableCallback } from "../../hooks/useStableCallback";
 import { registerCommands } from "../../shortcuts/dispatcher";
 import type { ChatComposerHandle } from "../chat/ChatComposer";
+import { usePasteToFocusComposer } from "../chat/usePasteToFocusComposer";
 import { shouldTypeToFocusComposer } from "../chat/composerFocusRedirect";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/models";
 import {
@@ -280,6 +281,7 @@ export function VisualWorkspace() {
     hosts[0];
   const hasPanel = showOrchestrator || target !== null;
   const composer = useRef<ChatComposerHandle | null>(null);
+  usePasteToFocusComposer(hasPanel ? "workspace" : null, composer);
   const openFirstMate = useStableCallback(() => {
     if (!target?.global) setReturnTo(target);
     setShowOrchestrator(true);

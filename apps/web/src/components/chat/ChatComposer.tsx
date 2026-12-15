@@ -295,7 +295,7 @@ export interface ChatComposerHandle {
     text: string,
     options?: { ensureLeadingBoundary?: boolean; clipboardData?: DataTransfer },
   ) => boolean;
-  pasteTextAtEnd: (text: string, options?: { bypassAutoAttachment?: boolean }) => boolean;
+  pasteAtEnd: (clipboardData: DataTransfer, bypassAutoAttachment: boolean) => boolean;
   citeAssistantText: (
     citation: AssistantCitation,
     sourceAnchor: AssistantCitationSourceAnchor,
@@ -2564,30 +2564,44 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
   };
   const addComposerFoldersStable = useStableCallback(addComposerFolders);
 
-  const onComposerPaste = (event: React.ClipboardEvent<HTMLElement>) => {
-    const { files, folders } = splitTransferredFiles(event.clipboardData);
-    const plainText = event.clipboardData.getData("text/plain");
-    const bypassAutoAttachment = consumePasteAsTextShortcut(pasteAsTextShortcutUntilRef);
+  const handleComposerPaste = (
+    clipboardData: DataTransfer,
+    atEnd: boolean,
+    pasteAsText = false,
+  ) => {
+    const { files, folders } = splitTransferredFiles(clipboardData);
+    const plainText = clipboardData.getData("text/plain");
+    const shortcutArmed = consumePasteAsTextShortcut(pasteAsTextShortcutUntilRef);
+    const bypassAutoAttachment = pasteAsText || shortcutArmed;
     if (
       folders.length > 0 ||
       (activeThreadId &&
         files.length > 0 &&
         shouldHandleComposerAttachmentPaste({ files, plainText }))
     ) {
-      event.preventDefault();
-      event.stopPropagation();
       if (folders.length > 0) addComposerFoldersStable(folders);
       if (files.length > 0) {
         void addComposerAttachments(files, { skipImageInlineChip: bypassAutoAttachment });
       }
-      return;
+      if (atEnd) focusComposer();
+      return true;
     }
 
-    if ((readPastedComposerContext(event.clipboardData)?.records.length ?? 0) > 0) return;
-    if (!foldPastedText(plainText, bypassAutoAttachment)) {
-      return;
+    const hasContext = (readPastedComposerContext(clipboardData)?.records.length ?? 0) > 0;
+    if (!atEnd) return !hasContext && foldPastedText(plainText, bypassAutoAttachment);
+    if (!plainText) return false;
+    const end = promptRef.current.length;
+    if (!hasContext && foldPastedText(plainText, bypassAutoAttachment, { start: end, end })) {
+      focusComposer();
+      return true;
     }
-
+    return insertComposerTextAtEndStable(plainText, { clipboardData });
+  };
+  const pasteAtEnd = useStableCallback((data: DataTransfer, pasteAsText: boolean) =>
+    handleComposerPaste(data, true, pasteAsText),
+  );
+  const onComposerPaste = (event: React.ClipboardEvent<HTMLElement>) => {
+    if (!handleComposerPaste(event.clipboardData, false)) return;
     event.preventDefault();
     event.stopPropagation();
   };
@@ -2851,21 +2865,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
         countPreparingComposerImages(attachmentTargetKey) > 0 ||
         pendingDraftWork.has(attachmentTargetKey),
       insertTextAtEnd: insertComposerTextAtEndStable,
-      pasteTextAtEnd: (text: string, options) => {
-        const shortcutArmed = consumePasteAsTextShortcut(pasteAsTextShortcutUntilRef);
-        const bypassAutoAttachment = options?.bypassAutoAttachment === true || shortcutArmed;
-        const promptLength = promptRef.current.length;
-        if (
-          !foldPastedText(text, bypassAutoAttachment, {
-            start: promptLength,
-            end: promptLength,
-          })
-        ) {
-          return false;
-        }
-        focusComposer();
-        return true;
-      },
+      pasteAtEnd,
       citeAssistantText: (citation, sourceAnchor) =>
         insertComposerTextStable(
           formatAssistantCitationForComposer(citation, citation.comment),
@@ -3043,7 +3043,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
       activeThread,
       addComposerAttachments,
       addComposerFoldersStable,
-      foldPastedText,
+      pasteAtEnd,
       composerDraftTarget,
       composerModelOptions,
       isEditingQueuedMessage,

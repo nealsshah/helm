@@ -2,7 +2,7 @@
 
 Open **Workspace → First Mate** to start a task. Describe the outcome you want. To start work in another registered project on the same environment, name it in your request. By default, First Mate creates a card and starts its **Second Mate** in that project with your brief. Use the project name in a chat header to move an idle conversation to another project. The chat keeps its history and the next turn runs in the selected project’s folder. Use **+** to open a First Mate draft. Choose its project above the composer and send your first message to start the session.
 
-On the board, press **⌘N** on Mac or **Ctrl+N** on Windows and Linux to open First Mate. With a chat panel open, start typing on the board to continue the draft in that panel.
+On the board, press **⌘N** on Mac or **Ctrl+N** on Windows and Linux to open First Mate. With a chat panel open, type or paste on the board to continue the draft in that panel.
 
 Open **App menu → Default models** to choose the provider, model, and effort for new First Mate, Second Mate, and worker chats. Each environment saves its own defaults. Existing chats keep their models. To override a default for one new task, name the model in your request to First Mate. Helm applies that choice before the task starts.
 
