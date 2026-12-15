@@ -11,7 +11,6 @@ import {
   resolveDraftPromotionNavigationTarget,
   useComposerDraftStore,
 } from "../../composerDraftStore";
-import { ComposerHandleContext } from "../../composerHandleContext";
 import { newDraftId, newThreadId } from "../../lib/utils";
 import { useProjects } from "../../state/entities";
 import { environmentServerConfigsAtom, serverEnvironment } from "../../state/server";
@@ -205,17 +204,15 @@ export function OrchestratorPanel({
           className="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden"
         >
           <BackgroundThreadContext value>
-            <ComposerHandleContext value={null}>
-              <ChatView
-                key={draftId}
-                routeKind="draft"
-                environmentId={environmentId}
-                threadId={draft.threadId}
-                draftId={DraftId.make(draftId)}
-                workspaceDestination={{ label: "First Mate" }}
-                reserveTitleBarControlInset={false}
-              />
-            </ComposerHandleContext>
+            <ChatView
+              key={draftId}
+              routeKind="draft"
+              environmentId={environmentId}
+              threadId={draft.threadId}
+              draftId={DraftId.make(draftId)}
+              workspaceDestination={{ label: "First Mate" }}
+              reserveTitleBarControlInset={false}
+            />
           </BackgroundThreadContext>
         </div>
       ) : active && (registered.includes(active) || active === arriving) ? (

@@ -58,6 +58,7 @@ export function TaskCardButton({
           props["aria-description"] ??
           (unreadCompletion ? "Newly completed task. Open to mark as seen." : undefined)
         }
+        data-type-to-composer
         onClick={onOpen}
         onContextMenu={(event) => {
           if (!available) return;

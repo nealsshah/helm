@@ -2,7 +2,13 @@ import { workspaceOwnerThreadId } from "@t3tools/contracts";
 import { scopeProjectRef } from "@t3tools/client-runtime/environment";
 import { useProject } from "../../state/entities";
 import { ProjectFavicon } from "../ProjectFavicon";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { isCommandPaletteOpen } from "../../commandPaletteBus";
+import { ComposerHandleContext } from "../../composerHandleContext";
+import { useStableCallback } from "../../hooks/useStableCallback";
+import { registerCommands } from "../../shortcuts/dispatcher";
+import type { ChatComposerHandle } from "../chat/ChatComposer";
+import { shouldTypeToFocusComposer } from "../chat/composerFocusRedirect";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/models";
 import {
   PauseIcon,
@@ -273,6 +279,48 @@ export function VisualWorkspace() {
     hosts.find((host) => host.connected && host.snapshot) ??
     hosts[0];
   const hasPanel = showOrchestrator || target !== null;
+  const composer = useRef<ChatComposerHandle | null>(null);
+  const openFirstMate = useStableCallback(() => {
+    if (!target?.global) setReturnTo(target);
+    setShowOrchestrator(true);
+  });
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Scope keyboard input to the mounted board and its visible composer.
+  useEffect(
+    () =>
+      registerCommands(
+        {
+          "chat.new": (event) => {
+            event.preventDefault();
+            openFirstMate();
+          },
+        },
+        {
+          when: () => !isCommandPaletteOpen(),
+          onKeyDown: (event) => {
+            if (
+              !hasPanel ||
+              !composer.current ||
+              composer.current.isModelPickerOpen() ||
+              !shouldTypeToFocusComposer(event) ||
+              !composer.current.insertTextAtEnd(event.key)
+            )
+              return false;
+            event.preventDefault();
+            return true;
+          },
+        },
+      ),
+    [hasPanel, openFirstMate],
+  );
+  const clearRetiredTask = useStableCallback((entry: BoardItem) => {
+    if (
+      storedTarget?.itemId === entry.item.id &&
+      storedTarget.environmentId === entry.environmentId
+    )
+      setTarget(null);
+    if (returnTo?.itemId === entry.item.id && returnTo.environmentId === entry.environmentId)
+      setReturnTo(null);
+  });
   function select(target: PanelTarget) {
     setShowOrchestrator(false);
     setTarget(target);
@@ -317,12 +365,7 @@ export function VisualWorkspace() {
         itemId: entry.item.id,
         ...(onlyIfDone ? { onlyIfDone: true } : {}),
       })
-        .then(() => {
-          if (target?.itemId === entry.item.id && target.environmentId === entry.environmentId)
-            setTarget(null);
-          if (returnTo?.itemId === entry.item.id && returnTo.environmentId === entry.environmentId)
-            setReturnTo(null);
-        })
+        .then(() => clearRetiredTask(entry))
         .finally(() => {
           setRetiring(null);
           toastManager.close(toastId);
@@ -355,14 +398,7 @@ export function VisualWorkspace() {
             {showPaused ? "Hide On pause" : "Show On pause"}
           </Button>
           <RetiredTasksMenu hosts={hosts} />
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => {
-              if (!target?.global) setReturnTo(target);
-              setShowOrchestrator(true);
-            }}
-          >
+          <Button variant="outline" size="sm" data-type-to-composer onClick={openFirstMate}>
             <MessageSquareIcon />
             First Mate
           </Button>
@@ -563,33 +599,35 @@ export function VisualWorkspace() {
               })}
           </div>
         </section>
-        <WorkspaceSidePane open={hasPanel}>
-          {showOrchestrator || target?.global ? (
-            orchestratorHost ? (
-              <OrchestratorPanel
-                key={orchestratorHost.environmentId}
-                state={state}
-                host={orchestratorHost}
-                selected={
-                  target?.global && target.environmentId === orchestratorHost.environmentId
-                    ? target.threadId
-                    : undefined
-                }
-                select={select}
-                close={close}
-              />
+        <ComposerHandleContext value={composer}>
+          <WorkspaceSidePane open={hasPanel}>
+            {showOrchestrator || target?.global ? (
+              orchestratorHost ? (
+                <OrchestratorPanel
+                  key={orchestratorHost.environmentId}
+                  state={state}
+                  host={orchestratorHost}
+                  selected={
+                    target?.global && target.environmentId === orchestratorHost.environmentId
+                      ? target.threadId
+                      : undefined
+                  }
+                  select={select}
+                  close={close}
+                />
+              ) : (
+                <aside className="p-4">
+                  Connect an environment to open First Mate.{" "}
+                  <Button variant="ghost" onClick={close}>
+                    Close
+                  </Button>
+                </aside>
+              )
             ) : (
-              <aside className="p-4">
-                Connect an environment to open First Mate.{" "}
-                <Button variant="ghost" onClick={close}>
-                  Close
-                </Button>
-              </aside>
-            )
-          ) : (
-            target && <WorkPanel state={state} target={target} close={close} select={select} />
-          )}
-        </WorkspaceSidePane>
+              target && <WorkPanel state={state} target={target} close={close} select={select} />
+            )}
+          </WorkspaceSidePane>
+        </ComposerHandleContext>
       </div>
       {delivery.error && !confirmation && (
         <p role="alert" className="px-4 py-2 text-sm text-destructive">

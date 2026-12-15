@@ -64,7 +64,10 @@ export function shouldRedirectInputToComposer(event: Event): boolean {
   // Never persist or send secret-request typing through the composer.
   if (eventPathContainsSelector(event, SECRET_REQUEST_SELECTOR)) return false;
   if (eventPathContainsSelector(event, TYPE_TO_FOCUS_EDITABLE_SELECTOR)) return false;
-  if (eventPathContainsSelector(event, TYPE_TO_FOCUS_INTERACTIVE_SELECTOR)) return false;
+  if (eventPathContainsSelector(event, TYPE_TO_FOCUS_INTERACTIVE_SELECTOR)) {
+    if (!(event instanceof KeyboardEvent) || event.key === " ") return false;
+    if (!eventPathContainsSelector(event, "button[data-type-to-composer]")) return false;
+  }
   if (document.querySelector(TYPE_TO_FOCUS_FLOATING_LAYER_SELECTOR)) return false;
   return true;
 }

@@ -26,6 +26,7 @@ vi.mock("../../hooks/useSettings", async () => {
 vi.mock("../../state/entities", () => ({ useProject: () => null, useThreadShell: () => null }));
 vi.mock("../ProjectFavicon", () => ({ ProjectFavicon: () => null }));
 vi.mock("../../state/server", () => ({
+  primaryServerKeybindingsAtom: Atom.make([]),
   serverEnvironment: { workspaceCommand: { permissionAtom: () => Atom.make(true) } },
 }));
 vi.mock("./SessionProjectPicker", () => ({ SessionProjectPicker: () => null }));
@@ -291,14 +292,20 @@ it("leaves a discussion selected when another work item requests attention and r
 it("retires done tasks with a checkmark and asks before retiring an unfinished task", async () => {
   runWorkspace.mockReset();
   sessionStorage.removeItem("helm.workspace.selected");
+  const previous = { width: window.innerWidth, height: window.innerHeight };
+  await page.viewport(1440, 900);
+  await using _viewport = {
+    [Symbol.asyncDispose]: () => page.viewport(previous.width, previous.height),
+  };
   let finishRetirement = () => {};
   const retirement = new Promise<void>((resolve) => {
     finishRetirement = resolve;
   });
   runWorkspace.mockImplementationOnce(() => retirement);
-  const done = work("Finished ticket", "complete");
-  const active = work("Active ticket", "building");
-  const items = [active, done];
+  const done: WorkItem = { ...work("Finished ticket", "complete"), directWorker: true };
+  const active: WorkItem = { ...work("Active ticket", "building"), directWorker: true };
+  const unrelated = work("Other completed task", "complete");
+  const items = [active, done, unrelated];
   snapshot = {
     hosts: [
       {
@@ -325,6 +332,7 @@ it("retires done tasks with a checkmark and asks before retiring an unfinished t
     </SidebarProvider>,
     { router: "/workspace" },
   );
+  await screen.getByRole("button", { name: /^Finished ticket/ }).click();
   await screen.getByRole("button", { name: "Retire Finished ticket" }).click();
   await expect.element(page.getByRole("alertdialog")).not.toBeInTheDocument();
   expect(runWorkspace).toHaveBeenCalledExactlyOnceWith(env, {
@@ -336,13 +344,23 @@ it("retires done tasks with a checkmark and asks before retiring an unfinished t
     .element(screen.getByRole("button", { name: /Finished ticket/, exact: false }).first())
     .toBeDisabled();
   await expect.element(page.getByText("Retiring task", { exact: true })).toBeVisible();
+  const card = screen
+    .getByRole("region", { name: "Workspace overview" })
+    .getByRole("button", { name: /Active ticket/ });
+  await card.click();
   finishRetirement();
   await expect
     .element(screen.getByRole("button", { name: "Retire Finished ticket" }))
     .toBeEnabled();
   runWorkspace.mockClear();
 
-  const card = screen.getByRole("button", { name: /Active ticket/ });
+  await expect.element(screen.getByRole("button", { name: "Close work panel" })).toBeVisible();
+  await screen.getByRole("button", { name: "Retire Other completed task" }).click();
+  await expect
+    .element(screen.getByRole("button", { name: "Retire Other completed task" }))
+    .toBeEnabled();
+  await expect.element(card).toHaveAttribute("aria-pressed", "true");
+  runWorkspace.mockClear();
   card.element().focus();
   await userEvent.keyboard("{Shift>}{F10}{/Shift}");
   await page.getByRole("menuitem", { name: "Retire task" }).click();
@@ -366,6 +384,13 @@ it("retires done tasks with a checkmark and asks before retiring an unfinished t
   await expect.element(card).toBeEnabled();
   await expect.element(screen.getByRole("alert")).toHaveTextContent("Retirement failed");
   expect(runWorkspace).toHaveBeenCalledExactlyOnceWith(env, { type: "retire", itemId: active.id });
+  await expect.element(screen.getByRole("button", { name: "Close work panel" })).toBeVisible();
+  await card.click({ button: "right" });
+  await page.getByRole("menuitem", { name: "Retire task" }).click();
+  await dialog.getByRole("button", { name: "Retire task" }).click();
+  await expect
+    .element(screen.getByRole("button", { name: "Close work panel" }))
+    .not.toBeInTheDocument();
 });
 
 it("keeps a completion unread until opened and notices a later completion", async () => {

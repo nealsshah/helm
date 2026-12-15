@@ -53,6 +53,7 @@ export function SessionTabs({
                   <button
                     type="button"
                     role="tab"
+                    data-type-to-composer
                     aria-selected={active}
                     tabIndex={id === focusable ? 0 : -1}
                     ref={(node) => {

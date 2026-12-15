@@ -1,4 +1,5 @@
 import "../../index.css";
+import { isMacPlatform } from "@t3tools/shared/keybindings";
 import { createMemoryHistory } from "@tanstack/react-router";
 import { ProjectId, RuntimeRequestId, NodeId, type WorkItem } from "@t3tools/contracts";
 import * as DateTime from "effect/DateTime";
@@ -255,9 +256,20 @@ it("keeps a work conversation editable with a maximized full-session panel and r
   const editor = screen.getByTestId("composer-editor");
   await expect.element(editor).toBeVisible();
   await editor.fill("Unsent shaping direction");
+  await screen
+    .getByRole("complementary", { name: "Work panel" })
+    .getByRole("button", { name: "Shape checkout" })
+    .dblClick();
+  await userEvent.keyboard("Rename only");
+  await expect
+    .element(screen.getByRole("textbox", { name: "Task title" }))
+    .toHaveValue("Rename only");
+  await userEvent.keyboard("{Escape}");
+  await expect.element(editor).toHaveTextContent("Unsent shaping direction");
   await board.getByRole("region", { name: "Building" }).getByRole("button").click();
   await expectRole("Second Mate");
-  await editor.fill("Unsent implementation direction");
+  await userEvent.keyboard("Unsent implementation direction");
+  await expect.element(editor).toHaveFocus();
   await board
     .getByRole("region", { name: "Needs me" })
     .getByRole("button", { name: "Thread previous-worker", exact: true })
@@ -291,10 +303,23 @@ it("keeps a work conversation editable with a maximized full-session panel and r
   await expect
     .element(board.getByRole("button", { name: "Thread previous-worker", exact: true }))
     .toBeVisible();
-  await screen.getByRole("button", { name: "First Mate", exact: true }).click();
+  const mac = isMacPlatform(navigator.platform);
+  editor.element().focus();
+  editor.element().dispatchEvent(
+    new KeyboardEvent("keydown", {
+      bubbles: true,
+      key: "n",
+      code: "KeyN",
+      metaKey: mac,
+      ctrlKey: !mac,
+      cancelable: true,
+    }),
+  );
   await screen.getByRole("tab", { name: first.title }).click();
   await expectRole("First Mate");
   await expect.element(editor).toHaveTextContent("Unsent shaping direction");
+  await userEvent.keyboard("!");
+  await expect.element(editor).toHaveTextContent("Unsent shaping direction!");
   await screen.getByRole("tab", { name: second.title }).click();
   await expect.element(editor).toHaveTextContent("Unsent implementation direction");
   await screen.getByLabelText("Session project: render").click();
@@ -313,14 +338,17 @@ it("keeps a work conversation editable with a maximized full-session panel and r
     page.elementLocator(document.querySelector<HTMLElement>("[data-draft-project-trigger]")!);
   await expect.element(draftProject()).toHaveTextContent("Meow");
   expect(env.threadCount).toBe(originalCount);
-  await editor.fill("Coordinate the render release.");
+  await userEvent.keyboard("Coordinate the render release.");
+  await expect.element(editor).toHaveTextContent("Coordinate the render release.");
   await draftProject().click();
   await page.getByRole("option", { name: "Add project" }).click();
   await expect.element(page.getByText("Local folder", { exact: true })).toBeVisible();
   await expect.element(page.getByText("Git URL", { exact: true })).toBeVisible();
   await userEvent.keyboard("{Escape}");
   await draftProject().click();
-  await page.getByPlaceholder("Search projects...").fill("rend");
+  await page.getByPlaceholder("Search projects...").click();
+  await userEvent.keyboard("rend");
+  await expect.element(page.getByPlaceholder("Search projects...")).toHaveValue("rend");
   await page.getByRole("option", { name: /render/ }).click();
   await expect.element(editor).toHaveTextContent("Coordinate the render release.");
   expect(env.threadCount).toBe(originalCount);
@@ -339,4 +367,11 @@ it("keeps a work conversation editable with a maximized full-session panel and r
   await screen.getByRole("tab", { name: second.title }).click();
   await expect.element(screen.getByLabelText("Session project: Meow")).toBeVisible();
   await expect.element(editor).toHaveTextContent("Unsent implementation direction");
+  await screen.getByRole("button", { name: "Close First Mate panel" }).click();
+  await expectRole("Second Mate");
+  await screen.getByRole("button", { name: "Close work panel" }).click();
+  await userEvent.keyboard("x");
+  await board.getByRole("region", { name: "Building" }).getByRole("button").click();
+  await expect.element(editor).toHaveTextContent("Unsent implementation direction");
+  await expect.element(editor).not.toHaveTextContent("x");
 });

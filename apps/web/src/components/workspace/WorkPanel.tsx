@@ -3,7 +3,6 @@ import type { EnvironmentId } from "@t3tools/contracts";
 import { useNavigate } from "@tanstack/react-router";
 import { ArrowLeftIcon, CheckIcon, LayersIcon, LinkIcon, XIcon } from "lucide-react";
 import { useEffect, useEffectEvent, useState } from "react";
-import { ComposerHandleContext } from "../../composerHandleContext";
 import { serverEnvironment } from "../../state/server";
 import ChatView from "../ChatView";
 import { BackgroundThreadContext } from "../chat/backgroundThread";
@@ -381,24 +380,22 @@ export function WorkPanel({
       >
         {threadId && shell && !detached && !needsLead ? (
           <BackgroundThreadContext value>
-            <ComposerHandleContext value={null}>
-              <ChatView
-                key={JSON.stringify([environmentId, threadId])}
-                environmentId={environmentId}
-                threadId={threadId}
-                routeKind="server"
-                onDiffPanelOpen={() => {
-                  void navigate({
-                    to: "/$environmentId/$threadId",
-                    params: { environmentId, threadId },
-                    state: { fromWorkspace: true },
-                  });
-                }}
-                reserveTitleBarControlInset={false}
-                showWorkerActivity={openLead && target.showWorkerActivity === true}
-                workspaceDestination={{ label: destination }}
-              />
-            </ComposerHandleContext>
+            <ChatView
+              key={JSON.stringify([environmentId, threadId])}
+              environmentId={environmentId}
+              threadId={threadId}
+              routeKind="server"
+              onDiffPanelOpen={() => {
+                void navigate({
+                  to: "/$environmentId/$threadId",
+                  params: { environmentId, threadId },
+                  state: { fromWorkspace: true },
+                });
+              }}
+              reserveTitleBarControlInset={false}
+              showWorkerActivity={openLead && target.showWorkerActivity === true}
+              workspaceDestination={{ label: destination }}
+            />
           </BackgroundThreadContext>
         ) : needsLead && item && host?.connected && host.secondMate ? (
           <PrepareSecondMate
