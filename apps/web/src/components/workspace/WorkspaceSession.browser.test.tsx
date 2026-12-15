@@ -318,8 +318,13 @@ it("keeps a work conversation editable with a maximized full-session panel and r
   await screen.getByRole("tab", { name: first.title }).click();
   await expectRole("First Mate");
   await expect.element(editor).toHaveTextContent("Unsent shaping direction");
-  await userEvent.keyboard("!");
-  await expect.element(editor).toHaveTextContent("Unsent shaping direction!");
+  // A burst of keys can arrive before the composer takes focus on the next frame.
+  for (const key of ["!", " ", "A"]) {
+    document.activeElement?.dispatchEvent(
+      new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true }),
+    );
+  }
+  await expect.element(editor).toHaveTextContent("Unsent shaping direction! A");
   await screen.getByRole("tab", { name: second.title }).click();
   await expect.element(editor).toHaveTextContent("Unsent implementation direction");
   await screen.getByLabelText("Session project: render").click();

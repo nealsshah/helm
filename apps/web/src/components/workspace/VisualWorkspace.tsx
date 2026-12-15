@@ -306,6 +306,8 @@ export function VisualWorkspace() {
             )
               return false;
             event.preventDefault();
+            // Release the button before a fast Space can activate it while composer focus is pending.
+            if (event.target instanceof HTMLButtonElement) event.target.blur();
             return true;
           },
         },
